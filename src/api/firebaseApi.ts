@@ -17,6 +17,20 @@ export const fetchItems = async (): Promise<ShoppingItem[]> => {
 };
 
 export const addItem = async (name: string): Promise<void> => {
+    // Fetch existing items first
+  const response = await axios.get(`${FIREBASE_BASE_URL}/shoppingList.json`);
+  const data = response.data ?? {};
+
+  // Normalize the new name for comparison
+  const normalizedNewName = name.trim().toLowerCase();
+
+  const duplicate = Object.values(data).some(
+    (item: any) => (item.name as string).trim().toLowerCase() === normalizedNewName
+  );
+
+  if (duplicate) {
+    throw new Error(`Item "${name}" already exists`);
+  }
   await axios.post(`${FIREBASE_BASE_URL}/shoppingList.json`, {
     name,
     checked: false,
@@ -25,10 +39,34 @@ export const addItem = async (name: string): Promise<void> => {
 
 export const updateItem = async (
   id: string,
-  checked: boolean
+  checked?: boolean,
+  name?: string
 ): Promise<void> => {
-  await axios.patch(`${FIREBASE_BASE_URL}/shoppingList/${id}.json`, { checked });
+  const updates: { checked?: boolean; name?: string } = {};
+  if (checked !== undefined) updates.checked = checked;
+
+  if (name !== undefined) {
+    // Fetch all items to check for duplicates
+    const response = await axios.get(`${FIREBASE_BASE_URL}/shoppingList.json`);
+    const data = response.data ?? {};
+
+    const normalizedNewName = name.trim().toLowerCase();
+
+    const duplicate = Object.entries(data).some(
+      ([itemId, item]: [string, any]) =>
+        itemId !== id && (item.name as string).trim().toLowerCase() === normalizedNewName
+    );
+
+    if (duplicate) {
+      throw new Error(`Item "${name}" already exists`);
+    }
+
+    updates.name = name;
+  }
+
+  await axios.patch(`${FIREBASE_BASE_URL}/shoppingList/${id}.json`, updates);
 };
+
 
 export const deleteItem = async (id: string): Promise<void> => {
   await axios.delete(`${FIREBASE_BASE_URL}/shoppingList/${id}.json`);

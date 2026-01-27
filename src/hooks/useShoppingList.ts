@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Alert } from 'react-native';
 import { ShoppingItem } from '../models/ShoppingItem';
 import { fetchItems, addItem, updateItem, deleteItem } from '../api/firebaseApi';
 
@@ -22,11 +23,27 @@ export const useShoppingList = () => {
     try {
       await addItem(name);
       await loadItems();
-    } catch (error) {
+    } catch (error: any) {
+    if (error.message.includes('already exists')) {
+      Alert.alert('Duplicate Item', error.message);
+    } else {
       console.error('Failed to add item', error);
     }
-  };
+  }
+};
 
+  const editItemName = async (id: string, newName: string) => {
+    try {
+      await updateItem(id, undefined, newName);
+      await loadItems();
+    } catch (error: any) {
+      if (error.message.includes('already exists')) {
+        Alert.alert('Duplicate Item', error.message);
+      } else {
+        console.error('Failed to edit item name', error);
+      }
+    }
+  };
   const toggleItem = async (id: string, checked: boolean) => {
     try {
       await updateItem(id, checked);
@@ -49,5 +66,5 @@ export const useShoppingList = () => {
     loadItems();
   }, []);
 
-  return { items, loading, addNewItem, toggleItem, removeItem, refresh: loadItems };
+  return { items, loading, addNewItem, editItemName, toggleItem, removeItem, refresh: loadItems };
 };
