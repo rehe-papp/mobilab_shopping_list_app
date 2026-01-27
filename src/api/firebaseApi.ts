@@ -18,6 +18,7 @@ export const fetchItems = async (): Promise<ShoppingItem[]> => {
 
 export const addItem = async (name: string): Promise<void> => {
     // Fetch existing items first
+  const now = Date.now();
   const response = await axios.get(`${FIREBASE_BASE_URL}/shoppingList.json`);
   const data = response.data ?? {};
 
@@ -34,6 +35,8 @@ export const addItem = async (name: string): Promise<void> => {
   await axios.post(`${FIREBASE_BASE_URL}/shoppingList.json`, {
     name,
     checked: false,
+    createdAt: now,
+    updatedAt: now,
   });
 };
 
@@ -42,7 +45,7 @@ export const updateItem = async (
   checked?: boolean,
   name?: string
 ): Promise<void> => {
-  const updates: { checked?: boolean; name?: string } = {};
+  const updates: { checked?: boolean; name?: string; updatedAt?: number; } = {};
   if (checked !== undefined) updates.checked = checked;
 
   if (name !== undefined) {
@@ -63,6 +66,12 @@ export const updateItem = async (
 
     updates.name = name;
   }
+  
+  // Only update if something actually changed
+  if (Object.keys(updates).length === 0) return;
+
+  // Add timestamp (last-write-wins sync)
+  updates.updatedAt = Date.now();
 
   await axios.patch(`${FIREBASE_BASE_URL}/shoppingList/${id}.json`, updates);
 };

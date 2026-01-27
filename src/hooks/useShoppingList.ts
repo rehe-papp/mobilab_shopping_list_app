@@ -7,11 +7,28 @@ export const useShoppingList = () => {
   const [items, setItems] = useState<ShoppingItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
+
+  const isEqual = (a: ShoppingItem[], b: ShoppingItem[]) => {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (
+        a[i].id !== b[i].id ||
+        a[i].name !== b[i].name ||
+        a[i].checked !== b[i].checked
+      ) {
+        return false;
+      }
+    }
+    return true;
+  };
+
   const loadItems = async () => {
-    setLoading(true);
     try {
       const data = await fetchItems();
-      setItems(data);
+      // only update if changed
+      if (!isEqual(items, data)) {
+        setItems(data);
+      }
     } catch (error) {
       console.error('Failed to fetch items', error);
     } finally {
@@ -24,13 +41,13 @@ export const useShoppingList = () => {
       await addItem(name);
       await loadItems();
     } catch (error: any) {
-    if (error.message.includes('already exists')) {
-      Alert.alert('Duplicate Item', error.message);
-    } else {
-      console.error('Failed to add item', error);
+      if (error.message.includes('already exists')) {
+        Alert.alert('Duplicate Item', error.message);
+      } else {
+        console.error('Failed to add item', error);
+      }
     }
-  }
-};
+  };
 
   const editItemName = async (id: string, newName: string) => {
     try {
@@ -62,9 +79,16 @@ export const useShoppingList = () => {
     }
   };
 
+  // --- Initial load + polling for synchronization ---
   useEffect(() => {
-    loadItems();
-  }, []);
+    loadItems(); // initial fetch
+
+    const interval = setInterval(() => {
+      loadItems();
+    }, 3000);
+
+    return () => clearInterval(interval); // cleanup on unmount
+  }, [items]);
 
   return { items, loading, addNewItem, editItemName, toggleItem, removeItem, refresh: loadItems };
 };
