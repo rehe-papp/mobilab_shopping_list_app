@@ -6,9 +6,6 @@ import { fetchItems, addItem, updateItem, deleteItem } from '../api/firebaseApi'
 export const useShoppingList = () => {
   const [items, setItems] = useState<ShoppingItem[]>([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  
-  // We keep useTransition here so we can export 'startTransition' 
-  // and 'isPending' to the UI.
   const [isPending, startTransition] = useTransition();
 
   /**
