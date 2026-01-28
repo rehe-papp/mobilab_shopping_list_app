@@ -21,6 +21,9 @@ Details:
 
 ## How to compile and run the application
 
+For easy installation without building the project locally, an Android `.apk` file is available under the **Releases** section of this repository.  
+Download the latest release APK and install it on an Android device/emulator to run the app immediately. [Release1](https://github.com/rehe-papp/mobilab_shopping_list_app/releases/tag/Release1) <------
+
 ### Prerequisites & Versioning
 
 This project requires a dual-node setup to maintain compatibility between the React Native build system and the Appium/WebdriverIO testing framework.
