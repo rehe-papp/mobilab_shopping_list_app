@@ -1,4 +1,4 @@
-import React, { useState, memo } from 'react';
+import React, { useState, useEffect, memo } from 'react';
 import { Dimensions, View, Text, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
 import { ShoppingItem } from '../models/ShoppingItem';
 
@@ -26,6 +26,15 @@ const ShoppingListItem: React.FC<Props> = memo(({
 }) => {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(item.name);
+
+  useEffect(() => {
+    // If this item is no longer the "active" item in the parent list,
+    // we stop editing and reset the name to whatever the item actually is.
+    if (!isActive) {
+      setEditing(false);
+      setName(item.name);
+    }
+  }, [isActive, item.name]);
 
   const handleSave = () => {
     const trimmedName = name.trim();

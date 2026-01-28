@@ -1,5 +1,5 @@
 import React, { useState, useOptimistic, useCallback } from 'react';
-import { Dimensions, View, Text, StyleSheet, FlatList, TextInput, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { Dimensions, View, Text, StyleSheet, FlatList, TextInput, TouchableOpacity, ActivityIndicator, Pressable, Keyboard } from 'react-native';
 import { useShoppingList } from '../hooks/useShoppingList';
 import ShoppingListItem from '../components/ShoppingListItem';
 import { ShoppingItem } from '../models/ShoppingItem';
@@ -39,6 +39,15 @@ const ShoppingListScreen = () => {
     }
   );
 
+  const handleItemInteraction = useCallback((id: string | null) => {
+    setActiveItemId(id);
+    if (adding) {
+      setAdding(false);
+      setNewItemName('');
+      Keyboard.dismiss();
+    }
+  }, [adding]);
+
 const handleAddConfirm = async () => {
   if (newItemName.trim() === '') return;
   
@@ -46,41 +55,32 @@ const handleAddConfirm = async () => {
   setNewItemName('');
   setAdding(false);
 
-  // Wrap the optimistic update and the API call in one transition
   startTransition(async () => {
-    // 1. Create the local "fake" item
     const tempItem: ShoppingItem = {
-      id: Math.random().toString(), // Temp ID until REST returns the real one
+      id: Math.random().toString(), 
       name,
       checked: false,
       createdAt: Date.now(),
       updatedAt: Date.now()
     };
     
-    // 2. Trigger optimistic update
     setOptimisticUpdate({ type: 'add', payload: { newItem: tempItem } });
 
-    // 3. Trigger the actual API call
     try {
       await addNewItem(name);
     } catch (error) {
       console.error("Failed to add item to REST API", error);
-      // React 19 will automatically remove 'tempItem' from the UI here
     }
   });
 };
 
   const handleToggle = (id: string, checked: boolean) => {
-  // Wrap in startTransition to satisfy React 19 rules
     startTransition(async () => {
-    // 1. Update the UI immediately
     setOptimisticUpdate({ type: 'toggle', payload: { id, checked } });
     
-    // 2. Perform the REST API call
     try {
       await toggleItem(id, checked);
     } catch (error) {
-      // React will automatically roll back the optimistic update if an error is thrown
       console.error("Failed to sync toggle", error);
     }
   });
@@ -88,10 +88,7 @@ const handleAddConfirm = async () => {
 
 const handleDelete = (id: string) => {
   startTransition(async () => {
-    // 1. Remove from UI immediately
     setOptimisticUpdate({ type: 'delete', payload: { id } });
-    
-    // 2. Perform the REST API call
     try {
       await removeItem(id);
     } catch (error) {
@@ -99,7 +96,7 @@ const handleDelete = (id: string) => {
     }
   });
 };
-  // Sort based on the optimistic state, not the raw server items
+
   const sortedItems = [...optimisticItems]
     .sort((a, b) => Number(a.checked) - Number(b.checked))
     .sort((a, b) => {
@@ -117,12 +114,21 @@ const handleDelete = (id: string) => {
     onDelete={handleDelete}
     onEditName={editItemName}
     isActive={activeItemId === item.id}
-    setActiveItemId={setActiveItemId}
+    setActiveItemId={handleItemInteraction}
   />
 ), [activeItemId, handleToggle, handleDelete, editItemName]);
 
   return (
     <View style={styles.container}>
+      <Pressable 
+      style={{ flex: 1 }} 
+      onPress={() => {
+        setActiveItemId(null);
+        setAdding(false);
+        setNewItemName(''); 
+        Keyboard.dismiss();
+      }}
+      >
       <View style={styles.headerRow}>
         <Text style={styles.title}>Shopping List</Text>
         {isPending && <ActivityIndicator size="small" color="#4CAF50" />}
@@ -144,29 +150,34 @@ const handleDelete = (id: string) => {
         </TouchableOpacity>
       </View>
 
+      {/* Adding items button */}
       <View style={styles.addContainer}>
-        {adding ? (
-          <View style={styles.inputRow}>
-            <TextInput
-              style={styles.input}
-              placeholder="Enter item"
-              value={newItemName}
-              onChangeText={setNewItemName}
-              onSubmitEditing={handleAddConfirm}
-              autoFocus
-            />
-            <TouchableOpacity style={styles.confirmButton} onPress={handleAddConfirm}>
-              <Text style={styles.buttonText}>✔️</Text>
+        <Pressable onPress={(e) => e.stopPropagation()}>
+          {adding ? (
+            <View style={styles.inputRow}>
+              <TextInput
+                style={styles.input}
+                placeholder="Enter new item..."
+                value={newItemName}
+                onChangeText={setNewItemName}
+                onSubmitEditing={handleAddConfirm} // "Enter" on keyboard saves
+                autoFocus
+              />
+        
+              <TouchableOpacity style={styles.confirmButton} onPress={handleAddConfirm}>
+                <Text style={styles.buttonText}>✔️</Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity style={styles.cancelButton} onPress={() => setAdding(false)}>
+                <Text style={styles.buttonText}>✖️</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity style={styles.addButton} onPress={() => setAdding(true)}>
+              <Text style={styles.addButtonText}>+ Add Item</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.cancelButton} onPress={() => setAdding(false)}>
-              <Text style={styles.buttonText}>✖️</Text>
-            </TouchableOpacity>
-          </View>
-        ) : (
-          <TouchableOpacity style={styles.addButton} onPress={() => setAdding(true)}>
-            <Text style={styles.addButtonText}>+ Add Item</Text>
-          </TouchableOpacity>
-        )}
+          )}
+        </Pressable>
       </View>
 
       {loading && items.length === 0 ? (
@@ -176,8 +187,11 @@ const handleDelete = (id: string) => {
           data={sortedItems}
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
+          contentContainerStyle={{ flexGrow: 1 }}
+          keyboardShouldPersistTaps="handled"
         />
       )}
+      </Pressable>
     </View>
   );
 };
